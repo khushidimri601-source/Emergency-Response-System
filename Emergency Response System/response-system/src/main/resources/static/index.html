@@ -1,0 +1,2223 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Emergency System</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+<link rel="manifest" href="/manifest.json" />
+<meta name="theme-color" content="#081021" />
+
+<style>
+body {
+    font-family: Inter, Arial, sans-serif;
+    background: radial-gradient(circle at top, rgba(248, 113, 113, 0.12), transparent 35%),
+                linear-gradient(180deg, #020617 0%, #081021 100%);
+    color: #e2e8f0;
+    text-align: center;
+    margin: 0;
+    min-height: 100vh;
+}
+
+/* FLOATING SOS BUTTON - Always visible */
+.floating-sos-container {
+    position: fixed;
+    bottom: 40px;
+    right: 40px;
+    z-index: 10000;
+    display: none;
+}
+
+.floating-sos-btn {
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #ef4444, #dc2626);
+    border: 6px solid white;
+    box-shadow: 0 0 60px rgba(239, 68, 68, 0.9), 0 10px 40px rgba(0, 0, 0, 0.5);
+    font-size: 0.85rem;
+    font-weight: 900;
+    color: white;
+    cursor: pointer;
+    animation: sosPulse 1.2s ease-in-out infinite;
+    transition: transform 0.2s ease;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.2;
+    position: relative;
+}
+
+.floating-sos-btn:hover {
+    transform: scale(1.2);
+    box-shadow: 0 0 80px rgba(239, 68, 68, 1), 0 15px 50px rgba(0, 0, 0, 0.6);
+}
+
+.floating-sos-btn:hover::after {
+    content: 'Tap for Emergency!';
+    position: absolute;
+    bottom: 140px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.95);
+    border: 2px solid #ef4444;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 0.75rem;
+    white-space: nowrap;
+    color: white;
+    animation: tooltipFadeIn 0.3s ease-out;
+}
+
+@keyframes tooltipFadeIn {
+    from {
+        opacity: 0;
+        transform: translateX(-50%) translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+    }
+}
+
+.floating-sos-btn .sos-icon {
+    font-size: 2.5rem;
+    margin-bottom: 4px;
+}
+
+@keyframes sosPulse {
+    0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 60px rgba(239, 68, 68, 0.9);
+    }
+    50% {
+        transform: scale(1.15);
+        box-shadow: 0 0 100px rgba(239, 68, 68, 1), 0 0 150px rgba(239, 68, 68, 0.7);
+    }
+}
+
+/* EMERGENCY MODE STYLES */
+.emergency-mode {
+    animation: emergencyFlash 0.5s ease-in-out infinite !important;
+}
+
+@keyframes emergencyFlash {
+    0%, 100% {
+        background-color: #020617;
+        box-shadow: inset 0 0 100px rgba(239, 68, 68, 0.3);
+    }
+    50% {
+        background-color: #1a0505;
+        box-shadow: inset 0 0 150px rgba(239, 68, 68, 0.6);
+    }
+}
+
+.emergency-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(220, 38, 38, 0.1);
+    pointer-events: none;
+    z-index: 9999;
+    animation: overlayPulse 1s ease-in-out infinite;
+    display: none;
+}
+
+@keyframes overlayPulse {
+    0%, 100% { opacity: 0; }
+    50% { opacity: 1; }
+}
+
+/* URGENT COUNTDOWN */
+.urgent-countdown {
+    font-size: 3rem !important;
+    font-weight: 900 !important;
+    color: #ef4444 !important;
+    animation: countdownPulse 0.5s ease-in-out infinite;
+    text-shadow: 0 0 20px rgba(239, 68, 68, 0.8);
+}
+
+@keyframes countdownPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.2); }
+}
+
+/* ENHANCED PANIC BUTTON */
+.circle {
+    width: 180px;
+    height: 180px;
+    border-radius: 50%;
+    font-size: 1.5rem;
+    font-weight: 900;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 6px solid rgba(248, 113, 113, 0.5);
+    box-shadow: 0 0 100px rgba(248, 113, 115, 0.3), 0 0 200px rgba(220, 38, 38, 0.2);
+    transition: transform 0.2s ease;
+    animation: panicButtonPulse 2s ease-in-out infinite;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    position: relative;
+    overflow: hidden;
+}
+
+.circle::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.1) 0%, transparent 70%);
+    animation: rotateGlow 3s linear infinite;
+}
+
+@keyframes panicButtonPulse {
+    0%, 100% {
+        box-shadow: 0 0 100px rgba(248, 113, 115, 0.3), 0 0 200px rgba(220, 38, 38, 0.2);
+        transform: scale(1);
+    }
+    50% {
+        box-shadow: 0 0 150px rgba(248, 113, 115, 0.5), 0 0 300px rgba(220, 38, 38, 0.3);
+        transform: scale(1.05);
+    }
+}
+
+@keyframes rotateGlow {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+.circle:hover {
+    transform: scale(1.1);
+    box-shadow: 0 0 150px rgba(248, 113, 115, 0.5), 0 0 250px rgba(220, 38, 38, 0.4);
+}
+
+/* SHAKE ANIMATION */
+@keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+    20%, 40%, 60%, 80% { transform: translateX(5px); }
+}
+
+.shake {
+    animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+}
+
+/* QUICK ACTION TOOLTIP */
+.quick-tip {
+    position: fixed;
+    bottom: 140px;
+    right: 20px;
+    background: rgba(15, 23, 42, 0.95);
+    border: 2px solid #ef4444;
+    border-radius: 16px;
+    padding: 12px 16px;
+    font-size: 0.85rem;
+    color: white;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    z-index: 9998;
+    display: none;
+    animation: slideIn 0.3s ease-out;
+}
+
+.quick-tip::before {
+    content: '💡';
+    margin-right: 8px;
+}
+
+@keyframes slideIn {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.container {
+    max-width: 1200px;
+    margin: 30px auto;
+    padding: 0 24px 40px;
+}
+
+.page-header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.page-header h1 {
+    margin: 0;
+    font-size: 2rem;
+    letter-spacing: 0.12em;
+}
+
+.page-header-actions {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    width: 100%;
+    max-width: 540px;
+}
+
+.page-header-actions button {
+    max-width: 240px;
+}
+
+.subtitle {
+    color: #94a3b8;
+    font-size: 0.95rem;
+    max-width: 720px;
+    line-height: 1.6;
+}
+
+.card {
+    background: rgba(15, 23, 42, 0.82);
+    border: 1px solid rgba(148, 163, 184, 0.12);
+    border-radius: 24px;
+    box-shadow: 0 24px 80px rgba(15, 23, 42, 0.24);
+    padding: 24px;
+    backdrop-filter: blur(18px);
+}
+
+.card-title {
+    font-size: 0.85rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #94a3b8;
+    margin-bottom: 16px;
+}
+
+input {
+    width: 100%;
+    padding: 14px 16px;
+    margin: 10px 0;
+    border-radius: 14px;
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    background: rgba(15, 23, 42, 1);
+    color: #f8fafc;
+}
+
+button {
+    width: 100%;
+    padding: 16px;
+    border: none;
+    border-radius: 9999px;
+    cursor: pointer;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+}
+
+.control-buttons {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(120px, 1fr));
+    gap: 16px;
+    width: 100%;
+    margin-bottom: 18px;
+}
+
+.panic {
+    background: #dc2626;
+    color: white;
+}
+
+.stop {
+    background: #10b981;
+    color: white;
+}
+
+.circle {
+    width: 160px;
+    height: 160px;
+    border-radius: 50%;
+    font-size: 1.25rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 4px solid rgba(248, 113, 113, 0.28);
+    box-shadow: 0 0 80px rgba(248, 113, 115, 0.15);
+    transition: transform 0.2s ease;
+}
+
+.menu-bar {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 28px;
+    max-width: 860px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.menu-button {
+    background: rgba(148, 163, 184, 0.08);
+    color: #cbd5e1;
+    min-width: 160px;
+    padding: 14px 26px;
+    border-radius: 9999px;
+    transition: transform 0.24s ease, background-color 0.24s ease, box-shadow 0.24s ease;
+    border: 1px solid transparent;
+}
+
+.menu-button:hover {
+    transform: translateY(-2px);
+    background: rgba(148, 163, 184, 0.18);
+}
+
+.menu-button.active {
+    background: linear-gradient(135deg, rgba(248, 113, 113, 0.22), rgba(249, 115, 22, 0.15));
+    color: #f8fafc;
+    box-shadow: 0 18px 40px rgba(248, 113, 113, 0.18);
+    border-color: rgba(248, 113, 113, 0.18);
+}
+
+.section {
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    display: none;
+}
+
+.section.active {
+    opacity: 1;
+    transform: translateY(0);
+    display: block;
+}
+
+.dashboard-grid {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 24px;
+    align-items: start;
+}
+
+.dashboard-right {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.card {
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid rgba(148, 163, 184, 0.12);
+    border-radius: 24px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18);
+    padding: 24px;
+    transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.card:hover {
+    transform: translateY(-3px);
+    border-color: rgba(248, 113, 113, 0.16);
+}
+
+.status-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 18px;
+    border-radius: 9999px;
+    background: rgba(248, 113, 113, 0.12);
+    color: #fecaca;
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+}
+
+.control-card {
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.95));
+    border: 1px solid rgba(248, 113, 113, 0.14);
+    padding: 32px 26px;
+    border-radius: 32px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 22px;
+}
+
+.circle {
+    width: 180px;
+    height: 180px;
+    border-radius: 50%;
+    font-size: 1.25rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 4px solid rgba(248, 113, 113, 0.28);
+    box-shadow: 0 0 80px rgba(248, 113, 113, 0.15);
+    transition: transform 0.2s ease;
+}
+
+.circle:hover {
+    transform: scale(1.03);
+}
+
+.control-status {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(120px, 1fr));
+    gap: 14px;
+    width: 100%;
+    text-align: left;
+    color: #cbd5e1;
+}
+
+.control-status div {
+    font-size: 0.92rem;
+}
+
+.status-value {
+    display: block;
+    margin-top: 6px;
+    color: #f8fafc;
+    font-size: 1.05rem;
+    font-weight: 700;
+}
+
+.contact-row,
+.telemetry-item,
+.contacts-placeholder {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-radius: 18px;
+    padding: 16px 18px;
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid rgba(148, 163, 184, 0.08);
+}
+
+.contact-name {
+    font-weight: 700;
+}
+
+.badge {
+    padding: 6px 12px;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.badge.online {
+    background: #134e4a;
+    color: #a7f3d0;
+}
+
+.badge.offline {
+    background: #31181f;
+    color: #fecaca;
+}
+
+.telemetry-grid {
+    display: grid;
+    gap: 14px;
+}
+
+.log {
+    background: rgba(15, 23, 42, 0.95);
+    border: 1px solid rgba(148, 163, 184, 0.08);
+    border-radius: 24px;
+    min-height: 260px;
+    max-height: 320px;
+    overflow-y: auto;
+    padding: 22px;
+    font-size: 0.85rem;
+    line-height: 1.6;
+    text-align: left;
+}
+
+#map {
+    width: 100%;
+    height: 420px;
+    border-radius: 24px;
+    border: 1px solid rgba(148, 163, 184, 0.08);
+}
+
+.add-contact-card {
+    padding: 24px;
+}
+
+.top-title {
+    margin: 18px 0 0;
+    font-size: 1rem;
+    color: #94a3b8;
+    letter-spacing: 0.28em;
+}
+
+@media (max-width: 980px) {
+    .dashboard-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+hr {
+    border: none;
+    height: 1px;
+    background: rgba(148, 163, 184, 0.12);
+    margin: 32px 0;
+}
+</style>
+</head>
+
+<body>
+
+<!-- EMERGENCY OVERLAY -->
+<div id="emergencyOverlay" class="emergency-overlay"></div>
+
+<!-- FLOATING SOS BUTTON -->
+<div id="floatingSOS" class="floating-sos-container">
+    <button class="floating-sos-btn" onclick="startTracking()">
+        <span class="sos-icon">🆘</span>
+        <span>SOS</span>
+    </button>
+</div>
+
+<!-- QUICK TIP TOOLTIP -->
+<div id="quickTip" class="quick-tip">
+    Shake your device or tap the SOS button!
+</div>
+
+<h2 class="top-title">🚨 SafeAlert</h2>
+
+<!-- LOGIN -->
+<div class="container" id="authBox">
+
+<h3>Login / Signup</h3>
+
+<select id="roleSelect" style="width:100%; padding:14px 16px; margin:10px 0; border-radius:14px; border:1px solid rgba(148, 163, 184, 0.16); background:rgba(15, 23, 42, 1); color:#f8fafc;">
+    <option value="USER">User</option>
+    <option value="ADMIN">Admin</option>
+</select>
+<input id="name" placeholder="Name (signup only)">
+<input id="email" placeholder="Email">
+<input id="password" type="password" placeholder="Password">
+
+<button onclick="signup()">Signup</button>
+<button onclick="login()">Login</button>
+
+</div>
+
+<!-- DASHBOARD -->
+<div class="container" id="appBox" style="display:none;">
+
+<div class="page-header">
+    <h1>Emergency System</h1>
+    <p class="subtitle">Smooth live response dashboard for tracking and alerts</p>
+    <div class="page-header-actions">
+        <button id="quickPanicButton" class="panic" style="display:none; width:100%;" onclick="quickPanic()">QUICK PANIC</button>
+    </div>
+</div>
+
+<div class="menu-bar">
+    <button id="menuDashboard" data-page="dashboard" class="menu-button active" onclick="showPage('dashboard')">Dashboard</button>
+    <button id="menuAdd" data-page="addContact" class="menu-button" onclick="showPage('addContact')">Add Contact</button>
+    <button id="menuContacts" data-page="contacts" class="menu-button" onclick="showPage('contacts')">Emergency Contacts</button>
+    <button id="menuAdmin" data-page="admin" class="menu-button" style="display:none;" onclick="showPage('admin')">Admin</button>
+</div>
+
+<div class="section active" id="dashboardPage">
+    <div class="dashboard-grid">
+        <div class="card">
+            <div class="card-title">Live Map</div>
+            <div id="map"></div>
+        </div>
+
+        <div class="dashboard-right">
+            <div class="card control-card">
+                <div id="statusBadge" class="status-pill">TRACKING INACTIVE</div>
+                <div class="control-buttons">
+                    <button id="panicButton" class="panic circle" onclick="startTracking()">PANIC</button>
+                    <button id="stopButton" class="stop circle" onclick="stopTracking()" style="display:none;">STOP</button>
+                </div>
+                <div class="control-status">
+                    <div>
+                        <span>Lat</span>
+                        <span class="status-value" id="coordLat">--</span>
+                    </div>
+                    <div>
+                        <span>Long</span>
+                        <span class="status-value" id="coordLng">--</span>
+                    </div>
+                    <div>
+                        <span>Updated</span>
+                        <span class="status-value" id="lastUpdated">N/A</span>
+                    </div>
+                    <div>
+                        <span>Location</span>
+                        <span class="status-value" id="currentLocation">N/A</span>
+                    </div>
+                    <div>
+                        <span>Status</span>
+                        <span class="status-value" id="trackingStatus">Idle</span>
+                    </div>
+                    <div>
+                        <span>Signal</span>
+                        <span class="status-value" id="signalStrength">—</span>
+                    </div>
+                </div>
+                <div id="countdownInfo" class="status-value" style="margin-top: 18px; color: #f8fafc; font-size: 0.95rem;">Press PANIC to begin 5s cancel countdown.</div>
+                <button onclick="startVoiceSOS()" style="width:100%; margin-top:14px; background:rgba(59,130,246,0.9); color:#fff;">Voice SOS</button>
+                
+                <!-- TEST SHAKE BUTTON -->
+                <button onclick="testShakeDetection()" style="width:100%; margin-top:10px; background:rgba(34, 197, 94, 0.9); color:#fff; font-size:0.9rem;">
+                    🔧 Test Shake Detection
+                </button>
+                <div id="shakeTestResult" style="margin-top:10px; font-size:0.8rem; color:#94a3b8; display:none;"></div>
+                
+                <!-- KEYBOARD SHORTCUTS GUIDE -->
+                <div id="keyboardShortcuts" style="margin-top: 20px; padding: 14px; background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(248, 113, 113, 0.3); border-radius: 12px; font-size: 0.8rem;">
+                    <div style="font-weight: 700; color: #f87171; margin-bottom: 10px; font-size: 0.85rem;">⚡ Keyboard Shortcuts</div>
+                    <div style="display: grid; gap: 6px;">
+                        <div><kbd style="background: #1e293b; padding: 3px 8px; border-radius: 4px; border: 1px solid #475569; color: #e2e8f0;">SPACE</kbd> or <kbd style="background: #1e293b; padding: 3px 8px; border-radius: 4px; border: 1px solid #475569; color: #e2e8f0;">SHIFT+S</kbd> → Trigger Emergency</div>
+                        <div><kbd style="background: #1e293b; padding: 3px 8px; border-radius: 4px; border: 1px solid #475569; color: #e2e8f0;">ESC</kbd> → Cancel Emergency</div>
+                        <div><kbd style="background: #1e293b; padding: 3px 8px; border-radius: 4px; border: 1px solid #475569; color: #e2e8f0;">F1</kbd> → Trigger Emergency</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card logs-panel">
+                <div class="card-title">Session Stream • Live</div>
+                <div class="log" id="logs"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="section" id="addContactPage">
+    <div class="card add-contact-card">
+        <div class="card-title">Add Contact</div>
+        <input id="cname" placeholder="Name">
+        <input id="cphone" placeholder="Phone">
+        <input id="cemail" placeholder="Email">
+        <button onclick="addContact()">Add Contact</button>
+    </div>
+</div>
+
+<div class="section" id="adminPage">
+    <div class="dashboard-grid" style="gap:18px;">
+        <div class="card">
+            <div class="card-title">Admin Dashboard</div>
+            <div class="telemetry-grid">
+                <div class="contact-row">
+                    <div>
+                        <div class="contact-name">Total Users</div>
+                        <div style="font-size:0.9rem; color:#94a3b8; margin-top:6px;" id="adminTotalUsers">0</div>
+                    </div>
+                    <span class="badge online">Live</span>
+                </div>
+                <div class="contact-row">
+                    <div>
+                        <div class="contact-name">Active Emergencies</div>
+                        <div style="font-size:0.9rem; color:#94a3b8; margin-top:6px;" id="adminActiveEmergencies">0</div>
+                    </div>
+                    <span class="badge online">Now</span>
+                </div>
+                <div class="contact-row">
+                    <div>
+                        <div class="contact-name">Risk Score</div>
+                        <div style="font-size:0.9rem; color:#94a3b8; margin-top:6px;" id="adminRiskScore">0%</div>
+                    </div>
+                    <span class="badge offline">AI</span>
+                </div>
+                <div class="contact-row">
+                    <div>
+                        <div class="contact-name">Nearby Helpers</div>
+                        <div style="font-size:0.9rem; color:#94a3b8; margin-top:6px;" id="adminHelperCount">0</div>
+                    </div>
+                    <span class="badge online">1km</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">Last Panic Events</div>
+            <div id="adminPanicEvents" class="telemetry-grid"></div>
+        </div>
+    </div>
+    <div class="card" style="margin-top:18px;">
+        <div class="card-title">Location Logs</div>
+        <div id="adminLocationLogs" class="telemetry-grid"></div>
+    </div>
+</div>
+
+<div class="section" id="contactsPage">
+    <div class="dashboard-grid" style="gap: 18px;">
+        <div class="card">
+            <div class="card-title">Safety Network</div>
+            <div class="telemetry-grid">
+                <div class="contact-row">
+                    <div>
+                        <div class="contact-name">Live Location</div>
+                        <div style="font-size:0.9rem; color:#94a3b8; margin-top:6px;" id="networkLiveLocation">Waiting for location...</div>
+                    </div>
+                    <span class="badge online" id="networkLocationBadge">Active</span>
+                </div>
+                <div class="contact-row">
+                    <div>
+                        <div class="contact-name">Emergency Status</div>
+                        <div style="font-size:0.9rem; color:#94a3b8; margin-top:6px;" id="networkStatusText">No active alert</div>
+                    </div>
+                    <span class="badge" id="networkStatusBadge">Idle</span>
+                </div>
+            </div>
+            <hr>
+            <div class="card-title">Emergency Contacts</div>
+            <div id="emergencyContactsList"></div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">Alert History</div>
+            <div id="alertHistoryList" class="telemetry-grid"></div>
+        </div>
+    </div>
+</div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.6.1/sockjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<script>
+
+let stompClient;
+let interval = null;
+let trackingActive = false;
+let isEmergencyActive = false;
+let countdownTimer = null;
+let cancelCountdown = 0;
+let lastLocation = null;
+let userRole = localStorage.getItem('userRole') || 'USER';
+let offlineQueue = JSON.parse(localStorage.getItem('offlineQueue') || '[]');
+let panicZones = [];
+let proximityAlerted = new Set();
+let proximityWatchId = null;
+let mediaRecorder = null;
+let audioChunks = [];
+let recognition = null;
+let voiceActive = false;
+let volumePressStart = null;
+
+// Shake detection variables
+let shakeDetectionActive = false;
+let lastShakeTime = 0;
+let lastX, lastY, lastZ;
+let motionListenerActive = false;
+
+// Sound effect (optional)
+let siren = new Audio("11325622-police-siren-sound-effect-240674.mp3");
+siren.loop = true;
+
+// ---------- LOG ----------
+function log(msg) {
+    const box = document.getElementById("logs");
+    box.innerHTML += "<div>" + msg + "</div>";
+    box.scrollTop = box.scrollHeight;
+}
+
+// ---------- UI UPDATE ----------
+function updateStatus(msg) {
+    const el = document.getElementById("status");
+    if (el) el.innerText = msg;
+}
+
+// ---------- KEYBOARD SHORTCUTS ----------
+document.addEventListener('keydown', function(event) {
+    // Check if user is logged in
+    const loggedIn = localStorage.getItem('userLoggedIn') === 'true';
+    if (!loggedIn) return;
+    
+    // Prevent shortcuts when typing in input fields
+    if (event.target.tagName === 'INPUT' || event.target.tagName === 'TEXTAREA') return;
+    
+    // SPACEBAR - Trigger panic (most prominent)
+    if (event.code === 'Space' && !event.repeat) {
+        event.preventDefault();
+        log('⌨️ SPACEBAR pressed! Triggering emergency!');
+        startTracking();
+        return;
+    }
+    
+    // ESC - Cancel panic
+    if (event.code === 'Escape') {
+        if (countdownTimer || trackingActive) {
+            event.preventDefault();
+            log('⌨️ ESC pressed! Cancelling emergency!');
+            stopTracking();
+        }
+        return;
+    }
+    
+    // F1 or F12 - Trigger panic
+    if (event.code === 'F1' || event.code === 'F12') {
+        event.preventDefault();
+        log('⌨️ F1/F12 pressed! Triggering emergency!');
+        startTracking();
+        return;
+    }
+    
+    // SHIFT + P - Trigger panic
+    if (event.shiftKey && event.code === 'KeyP') {
+        event.preventDefault();
+        log('⌨️ SHIFT+P pressed! Triggering emergency!');
+        startTracking();
+        return;
+    }
+    
+    // SHIFT + S - Trigger panic  
+    if (event.shiftKey && event.code === 'KeyS') {
+        event.preventDefault();
+        log('⌨️ SHIFT+S pressed! Triggering emergency!');
+        startTracking();
+        return;
+    }
+});
+
+// ---------- TOUCH/CLICK RAPID DETECTION ----------
+let tapCount = 0;
+let tapTimer = null;
+
+document.addEventListener('touchstart', function(event) {
+    // Don't trigger if tapping on buttons or inputs
+    if (event.target.tagName === 'BUTTON' || event.target.tagName === 'INPUT' || event.target.tagName === 'TEXTAREA') return;
+    
+    tapCount++;
+    
+    if (tapCount === 1) {
+        tapTimer = setTimeout(() => {
+            tapCount = 0;
+        }, 500); // Reset after 500ms of no taps
+    }
+    
+    if (tapCount >= 3) {
+        clearTimeout(tapTimer);
+        tapCount = 0;
+        
+        log('👆👆👆 TRIPLE TAP DETECTED! Triggering emergency!');
+        
+        // Visual feedback
+        document.body.classList.add('shake');
+        setTimeout(() => document.body.classList.remove('shake'), 500);
+        
+        // Vibrate
+        if (navigator.vibrate) {
+            navigator.vibrate([100, 50, 100, 50, 100]);
+        }
+        
+        startTracking();
+    }
+});
+
+// ---------- SWITCH UI ----------
+function showApp() {
+    document.getElementById("authBox").style.display = "none";
+    document.getElementById("appBox").style.display = "block";
+    const quickButton = document.getElementById('quickPanicButton');
+    if (quickButton) {
+        quickButton.style.display = 'inline-flex';
+    }
+    updateRoleUI();
+    showPage('dashboard');
+    loadPanicZones();
+    startProximityWatch();
+    initVoiceDetection();
+    updateOfflineState();
+    renderNetworkPage();
+    
+    // Show floating SOS button and enable shake detection
+    const floatingSOS = document.getElementById('floatingSOS');
+    if (floatingSOS) {
+        floatingSOS.style.display = 'block';
+    }
+    
+    // Show quick tip for 5 seconds
+    const quickTip = document.getElementById('quickTip');
+    if (quickTip) {
+        quickTip.innerHTML = '⌨️ Press <strong>SPACE</strong> or tap SOS button for emergency!';
+        quickTip.style.display = 'block';
+        setTimeout(() => {
+            quickTip.style.display = 'none';
+        }, 8000);
+    }
+    
+    // Enable shake detection
+    enableShakeDetection();
+    
+    log('🆘 Emergency mode ready. Shake device or tap SOS to trigger panic!');
+}
+
+function setActiveMenu(page) {
+    const buttons = document.querySelectorAll('.menu-button');
+    buttons.forEach(btn => btn.classList.toggle('active', btn.dataset.page === page));
+}
+
+function showPage(page) {
+    const pages = ['dashboard', 'addContact', 'contacts', 'admin'];
+    pages.forEach(name => {
+        const el = document.getElementById(name + 'Page');
+        if (el) {
+            el.classList.toggle('active', name === page);
+        }
+    });
+    setActiveMenu(page);
+
+    if (page === 'contacts') {
+        loadEmergencyContacts();
+        loadAlertHistory();
+        renderNetworkPage();
+    }
+
+    if (page === 'admin') {
+        if (userRole !== 'ADMIN') {
+            alert('Admin access required.');
+            showPage('dashboard');
+            return;
+        }
+        loadAdminSummary();
+    }
+}
+
+function startAudioRecording() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        log('⚠️ Audio recording is not supported in this browser.');
+        return;
+    }
+
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        return;
+    }
+
+    navigator.mediaDevices.getUserMedia({ audio: true })
+        .then(stream => {
+            audioChunks = [];
+            mediaRecorder = new MediaRecorder(stream);
+
+            mediaRecorder.ondataavailable = event => {
+                if (event.data.size > 0) {
+                    audioChunks.push(event.data);
+                }
+            };
+
+            mediaRecorder.onstop = () => {
+                saveAudioFile();
+                stream.getTracks().forEach(track => track.stop());
+            };
+
+            mediaRecorder.start();
+            log('🎙️ Audio recording started');
+        })
+        .catch(error => {
+            log('❌ Audio permission denied or unavailable: ' + error.message);
+        });
+}
+
+function stopAudioRecording() {
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+    }
+}
+
+function saveAudioFile() {
+    if (!audioChunks || audioChunks.length === 0) {
+        log('⚠️ No audio captured to save.');
+        return;
+    }
+
+    const blob = new Blob(audioChunks, { type: 'audio/webm' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'panic-audio-' + new Date().toISOString().replace(/[:.]/g, '-') + '.webm';
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    URL.revokeObjectURL(url);
+    log('✅ Panic audio file saved to device');
+    audioChunks = [];
+}
+
+function initVoiceDetection() {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+        log('⚠️ Voice SOS is not supported in this browser.');
+        return;
+    }
+
+    recognition = new SpeechRecognition();
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.lang = 'en-US';
+
+    recognition.onresult = event => {
+        const transcript = event.results[0][0].transcript.toLowerCase();
+        log('🎤 Heard: ' + transcript);
+        if (transcript.includes('help me') || transcript.includes('sos') || transcript.includes('help')) {
+            log('🚨 Voice keyword detected. Triggering panic.');
+            startTracking();
+        }
+    };
+
+    recognition.onerror = event => {
+        log('⚠️ Voice recognition error: ' + event.error);
+    };
+
+    recognition.onend = () => {
+        if (voiceActive) {
+            log('🎤 Voice detection ended. You can tap Voice SOS again when needed.');
+        }
+    };
+}
+
+function startVoiceSOS() {
+    if (!recognition) {
+        initVoiceDetection();
+    }
+    if (!recognition) {
+        alert('Voice SOS not available in this browser.');
+        return;
+    }
+    voiceActive = true;
+    recognition.start();
+    log('🎤 Voice SOS listening for "Help me" or "SOS".');
+}
+
+function handleVolumeKeyDown(event) {
+    const key = event.key || event.code || '';
+    if (key.toLowerCase().includes('audiovolume') || key === 'v' || key === 'V') {
+        if (!volumePressStart) {
+            volumePressStart = Date.now();
+        }
+    }
+}
+
+function handleVolumeKeyUp(event) {
+    const key = event.key || event.code || '';
+    if (key.toLowerCase().includes('audiovolume') || key === 'v' || key === 'V') {
+        if (volumePressStart) {
+            const held = Date.now() - volumePressStart;
+            volumePressStart = null;
+            if (held > 1200) {
+                log('🤚 Long press detected. Triggering panic.');
+                startTracking();
+            }
+        }
+    }
+}
+
+window.addEventListener('keydown', handleVolumeKeyDown);
+window.addEventListener('keyup', handleVolumeKeyUp);
+
+// ---------- TEST SHAKE DETECTION ----------
+function testShakeDetection() {
+    const resultDiv = document.getElementById('shakeTestResult');
+    resultDiv.style.display = 'block';
+    resultDiv.style.color = '#fbbf24';
+    resultDiv.innerHTML = '🔄 Testing motion sensors...';
+    
+    let motionDetected = false;
+    let motionCount = 0;
+    
+    if (!window.DeviceMotionEvent) {
+        resultDiv.innerHTML = '❌ DeviceMotionEvent NOT supported on this browser/device!';
+        resultDiv.style.color = '#ef4444';
+        log('❌ DeviceMotion not supported on this device');
+        return;
+    }
+    
+    // Test listener
+    const testHandler = function(event) {
+        if (event.accelerationIncludingGravity) {
+            motionCount++;
+            const acc = event.accelerationIncludingGravity;
+            const x = acc.x || 0;
+            const y = acc.y || 0;
+            const z = acc.z || 0;
+            
+            resultDiv.innerHTML = `✅ Motion detected!<br>X: ${x.toFixed(1)}, Y: ${y.toFixed(1)}, Z: ${z.toFixed(1)}<br>Readings: ${motionCount}`;
+            resultDiv.style.color = '#22c55e';
+            motionDetected = true;
+            
+            // Vibrate to confirm
+            if (navigator.vibrate) {
+                navigator.vibrate(50);
+            }
+        }
+    };
+    
+    window.addEventListener('devicemotion', testHandler);
+    
+    // Remove listener after 5 seconds
+    setTimeout(() => {
+        window.removeEventListener('devicemotion', testHandler);
+        
+        if (motionDetected) {
+            resultDiv.innerHTML = '✅ <strong>Motion sensors WORKING!</strong><br>Now try shaking your phone hard!';
+            resultDiv.style.color = '#22c55e';
+            log('✅ Shake detection test: Motion sensors are working!');
+            
+            // Re-enable shake detection
+            shakeDetectionActive = true;
+        } else {
+            resultDiv.innerHTML = '⚠️ <strong>No motion detected!</strong><br>Make sure you\'re moving the device.<br>Chrome may be blocking motion sensors.';
+            resultDiv.style.color = '#ef4444';
+            log('⚠️ Shake detection test: No motion detected');
+        }
+    }, 5000);
+    
+    log('🔧 Testing motion sensors... Please move your device!');
+}
+
+// ---------- SHAKE DETECTION ----------
+function enableShakeDetection() {
+    if (motionListenerActive) return;
+    
+    if (window.DeviceMotionEvent) {
+        // Request permission on iOS 13+
+        if (typeof DeviceMotionEvent.requestPermission === 'function') {
+            // iOS 13+ requires permission
+            DeviceMotionEvent.requestPermission()
+                .then(response => {
+                    if (response === 'granted') {
+                        window.addEventListener('devicemotion', handleShake);
+                        motionListenerActive = true;
+                        log('📱✅ Shake detection enabled! Shake your phone to trigger panic!');
+                        showShakeInstructions();
+                    } else {
+                        log('⚠️ Motion permission denied. Use button or keyboard instead.');
+                    }
+                })
+                .catch(console.error);
+        } else {
+            // Non-iOS or older iOS
+            window.addEventListener('devicemotion', handleShake);
+            motionListenerActive = true;
+            log('📱✅ Shake detection enabled! Shake your device to trigger panic!');
+            showShakeInstructions();
+        }
+    } else {
+        // Use mouse movement detection for desktop/laptop
+        enableMouseShakeDetection();
+        log('💻 Mouse shake enabled - Move mouse rapidly left-right to trigger!');
+    }
+}
+
+function showShakeInstructions() {
+    const hint = document.createElement('div');
+    hint.id = 'shakeHint';
+    hint.style.cssText = `
+        position: fixed;
+        top: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: linear-gradient(135deg, #16a34a, #22c55e);
+        color: white;
+        padding: 20px 30px;
+        border-radius: 15px;
+        font-weight: bold;
+        font-size: 1rem;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+        z-index: 10002;
+        animation: slideDown 0.5s ease-out;
+        text-align: center;
+        max-width: 90%;
+    `;
+    hint.innerHTML = `
+        <div style="font-size: 2.5rem; margin-bottom: 10px;">📱💪</div>
+        <div style="font-size: 1.2rem; margin-bottom: 8px;">Shake Detection Active!</div>
+        <div style="font-size: 0.9rem; opacity: 0.95;">
+            Shake your phone <strong>hard</strong> to trigger emergency<br>
+            Or tap the <strong>SOS button</strong> below!
+        </div>
+    `;
+    
+    // Add animation styles
+    const style = document.createElement('style');
+    style.textContent = `
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateX(-50%) translateY(-20px); }
+            to { opacity: 1; transform: translateX(-50%) translateY(0); }
+        }
+    `;
+    document.head.appendChild(style);
+    document.body.appendChild(hint);
+    
+    // Auto-hide after 6 seconds
+    setTimeout(() => {
+        if (hint && hint.parentNode) {
+            hint.style.animation = 'fadeOut 0.5s ease-out';
+            hint.style.animationFillMode = 'forwards';
+            setTimeout(() => {
+                if (hint && hint.parentNode) {
+                    hint.parentNode.removeChild(hint);
+                }
+            }, 500);
+        }
+    }, 6000);
+}
+
+// Mouse movement shake detection for desktop/laptop
+let mouseShakeEnabled = false;
+let mouseShakeStartX = 0;
+let mouseShakeCount = 0;
+let mouseShakeLastTime = 0;
+let mouseShakeDirection = 0;
+
+function enableMouseShakeDetection() {
+    if (mouseShakeEnabled) return;
+    
+    document.addEventListener('mousemove', handleMouseShake);
+    mouseShakeEnabled = true;
+    
+    // Show instruction
+    showMouseShakeHint();
+}
+
+function showMouseShakeHint() {
+    const hint = document.createElement('div');
+    hint.id = 'mouseShakeHint';
+    hint.style.cssText = `
+        position: fixed;
+        top: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: linear-gradient(135deg, #dc2626, #ef4444);
+        color: white;
+        padding: 15px 25px;
+        border-radius: 12px;
+        font-weight: bold;
+        font-size: 0.95rem;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        z-index: 10001;
+        animation: slideDown 0.5s ease-out;
+        text-align: center;
+        max-width: 90%;
+    `;
+    hint.innerHTML = `
+        <div style="font-size: 1.5rem; margin-bottom: 5px;">🖱️💨</div>
+        <div>Desktop Detected!</div>
+        <div style="font-size: 0.8rem; margin-top: 5px; opacity: 0.9;">
+            Move mouse rapidly left ↔ right to trigger emergency<br>
+            Or press <strong>SPACE</strong> key!
+        </div>
+    `;
+    
+    // Add animation styles
+    const style = document.createElement('style');
+    style.textContent = `
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateX(-50%) translateY(-20px); }
+            to { opacity: 1; transform: translateX(-50%) translateY(0); }
+        }
+    `;
+    document.head.appendChild(style);
+    document.body.appendChild(hint);
+    
+    // Auto-hide after 8 seconds
+    setTimeout(() => {
+        if (hint && hint.parentNode) {
+            hint.style.animation = 'fadeOut 0.5s ease-out';
+            hint.style.animationFillMode = 'forwards';
+            setTimeout(() => {
+                if (hint && hint.parentNode) {
+                    hint.parentNode.removeChild(hint);
+                }
+            }, 500);
+        }
+    }, 8000);
+}
+
+function handleMouseShake(event) {
+    if (!shakeDetectionActive) return;
+    
+    const currentTime = Date.now();
+    const currentX = event.clientX;
+    const currentDirection = currentX > mouseShakeStartX ? 1 : -1;
+    
+    // Check if direction changed (indicates back-and-forth motion)
+    if (mouseShakeDirection !== 0 && currentDirection !== mouseShakeDirection) {
+        mouseShakeCount++;
+        mouseShakeStartX = currentX;
+        
+        // If 5+ direction changes in 1 second, trigger panic
+        if (mouseShakeCount >= 5 && (currentTime - mouseShakeLastTime) < 1000) {
+            mouseShakeCount = 0;
+            mouseShakeLastTime = currentTime;
+            
+            log('🖱️💨 MOUSE SHAKE DETECTED! Triggering emergency!');
+            
+            // Visual feedback
+            const body = document.body;
+            body.classList.add('shake');
+            setTimeout(() => body.classList.remove('shake'), 500);
+            
+            startTracking();
+        }
+    } else if (currentDirection !== mouseShakeDirection) {
+        mouseShakeStartX = currentX;
+    }
+    
+    mouseShakeDirection = currentDirection;
+    
+    // Reset count if too much time passed
+    if (currentTime - mouseShakeLastTime > 1000) {
+        mouseShakeCount = 0;
+        mouseShakeLastTime = currentTime;
+    }
+}
+
+function handleShake(event) {
+    if (!shakeDetectionActive) return;
+    
+    const acceleration = event.accelerationIncludingGravity;
+    if (!acceleration) return;
+    
+    const x = acceleration.x || 0;
+    const y = acceleration.y || 0;
+    const z = acceleration.z || 0;
+    
+    const timeSinceLastShake = Date.now() - lastShakeTime;
+    
+    if (lastX !== undefined) {
+        const deltaX = Math.abs(x - lastX);
+        const deltaY = Math.abs(y - lastY);
+        const deltaZ = Math.abs(z - lastZ);
+        
+        const totalMovement = deltaX + deltaY + deltaZ;
+        
+        // Also check absolute acceleration magnitude
+        const absAcceleration = Math.sqrt(x*x + y*y + z*z);
+        
+        // Trigger if significant shake detected and at least 0.8 second has passed
+        // Lowered threshold from 25 to 15 for better Android sensitivity
+        if ((totalMovement > 15 || absAcceleration > 20) && timeSinceLastShake > 800) {
+            lastShakeTime = Date.now();
+            log('📱🚨 SHAKE DETECTED! Triggering emergency!');
+            
+            // Add visual feedback
+            const body = document.body;
+            body.classList.add('shake');
+            setTimeout(() => body.classList.remove('shake'), 500);
+            
+            // Vibrate if available
+            if (navigator.vibrate) {
+                navigator.vibrate([200, 100, 200]);
+            }
+            
+            startTracking();
+        }
+    }
+    
+    lastX = x;
+    lastY = y;
+    lastZ = z;
+}
+
+// ---------- EMERGENCY MODE ----------
+function activateEmergencyMode() {
+    const overlay = document.getElementById('emergencyOverlay');
+    if (overlay) {
+        overlay.style.display = 'block';
+    }
+    
+    document.body.classList.add('emergency-mode');
+    shakeDetectionActive = false;
+    
+    // Play alarm sound
+    siren.play().catch(err => console.log('Audio blocked:', err));
+    
+    // Vibrate pattern
+    if (navigator.vibrate) {
+        navigator.vibrate([500, 200, 500, 200, 500]);
+    }
+}
+
+function deactivateEmergencyMode() {
+    const overlay = document.getElementById('emergencyOverlay');
+    if (overlay) {
+        overlay.style.display = 'none';
+    }
+    
+    document.body.classList.remove('emergency-mode');
+    siren.pause();
+    siren.currentTime = 0;
+    
+    if (navigator.vibrate) {
+        navigator.vibrate(0);
+    }
+}
+
+function loadEmergencyContacts() {
+    const userId = localStorage.getItem('userId');
+    const container = document.getElementById('emergencyContactsList');
+    if (!container) return;
+    container.innerHTML = '<div class="contacts-placeholder">Loading contacts...</div>';
+
+    fetch('/api/contacts/' + userId)
+        .then(res => res.json())
+        .then(contacts => {
+            if (!contacts || contacts.length === 0) {
+                container.innerHTML = '<div class="contacts-placeholder">No emergency contacts saved.</div>';
+                return;
+            }
+            container.innerHTML = contacts.map(contact => `
+                <div class="contact-row">
+                    <div>
+                        <div class="contact-name">${contact.name || 'Unknown'}</div>
+                        <div style="font-size:0.85rem; color:#94a3b8; margin-top:6px;">${contact.phone || 'No phone'} · ${contact.email || 'No email'}</div>
+                    </div>
+                    <span class="badge online">Saved</span>
+                </div>
+            `).join('');
+        })
+        .catch(() => {
+            container.innerHTML = '<div class="contacts-placeholder">Unable to load contacts.</div>';
+        });
+}
+
+function updateRoleUI() {
+    const adminButton = document.getElementById('menuAdmin');
+    if (adminButton) {
+        adminButton.style.display = userRole === 'ADMIN' ? 'inline-flex' : 'none';
+    }
+}
+
+function loadAdminSummary() {
+    fetch('/api/admin/summary')
+        .then(res => res.json())
+        .then(summary => {
+            document.getElementById('adminTotalUsers').innerText = summary.totalUsers;
+            document.getElementById('adminActiveEmergencies').innerText = summary.activeEmergencies;
+            document.getElementById('adminRiskScore').innerText = summary.riskScore + '%';
+            document.getElementById('adminHelperCount').innerText = summary.nearbyHelpers;
+
+            const panicList = document.getElementById('adminPanicEvents');
+            const locationList = document.getElementById('adminLocationLogs');
+
+            if (panicList) {
+                panicList.innerHTML = summary.recentPanics.map(item => `
+                    <div class="telemetry-item">
+                        <div>
+                            <div class="contact-name">${new Date(item.triggeredAt).toLocaleString()}</div>
+                            <div style="font-size:0.85rem; color:#94a3b8; margin-top:6px;">${item.latitude.toFixed(5)}, ${item.longitude.toFixed(5)}</div>
+                        </div>
+                        <span class="badge online">Alert</span>
+                    </div>
+                `).join('');
+            }
+
+            if (locationList) {
+                locationList.innerHTML = summary.recentLocationLogs.map(item => `
+                    <div class="telemetry-item">
+                        <div>
+                            <div class="contact-name">${new Date(item.triggeredAt).toLocaleString()}</div>
+                            <div style="font-size:0.85rem; color:#94a3b8; margin-top:6px;">${item.latitude.toFixed(5)}, ${item.longitude.toFixed(5)}</div>
+                        </div>
+                        <span class="badge ${item.panicTriggered ? 'online' : 'offline'}">${item.panicTriggered ? 'Panic' : 'Log'}</span>
+                    </div>
+                `).join('');
+            }
+        })
+        .catch(() => {
+            const panicList = document.getElementById('adminPanicEvents');
+            const locationList = document.getElementById('adminLocationLogs');
+            if (panicList) {
+                panicList.innerHTML = '<div class="contacts-placeholder">Unable to load panic events.</div>';
+            }
+            if (locationList) {
+                locationList.innerHTML = '<div class="contacts-placeholder">Unable to load location logs.</div>';
+            }
+        });
+}
+
+/* ---------- SIGNUP (UNCHANGED) ---------- */
+function signup() { 
+    const role = document.getElementById("roleSelect").value;
+    fetch("/api/auth/signup", { 
+        method: "POST", 
+        headers: {"Content-Type": "application/json"}, 
+        body: JSON.stringify({ 
+            name: document.getElementById("name").value, 
+            email: document.getElementById("email").value, 
+            password: document.getElementById("password").value,
+            role: role
+         })
+        }) 
+        .then(res => res.json()) 
+        .then(data => {
+            if (data.status === 'success') {
+                alert(data.message);
+                if (role === 'ADMIN') {
+                    document.getElementById('roleSelect').value = 'ADMIN';
+                }
+            } else {
+                alert(data.message);
+            }
+        }); }
+/* ---------- LOGIN (UNCHANGED) ---------- */
+function login() { 
+    const role = document.getElementById("roleSelect").value;
+    const email = document.getElementById("email").value;
+    fetch("/api/auth/login", { 
+        method: "POST", 
+        headers: {"Content-Type": "application/json"}, 
+        body: JSON.stringify({ 
+            email: email, 
+            password: document.getElementById("password").value,
+            role: role
+        }) 
+    }) 
+    .then(res => res.json()) 
+    .then(data => { 
+        if (data.status === "success") { 
+            localStorage.setItem("userId", data.userId);
+            localStorage.setItem("userEmail", email);
+            localStorage.setItem("userLoggedIn", "true");
+            localStorage.setItem("userRole", data.role || 'USER');
+            userRole = data.role || 'USER';
+            showApp();
+            initMap();
+            connect(); 
+        } else { 
+            if (!navigator.onLine && localStorage.getItem('userEmail') === email) {
+                localStorage.setItem("userId", 1);
+                localStorage.setItem("userLoggedIn", "true");
+                localStorage.setItem("userRole", role);
+                userRole = role;
+                log('📴 Offline login fallback enabled.');
+                showApp();
+                initMap();
+                connect();
+            } else {
+                alert(data.message || "Invalid login"); 
+            }
+        } 
+    })
+    .catch(() => {
+        if (!navigator.onLine && localStorage.getItem('userEmail') === email) {
+            localStorage.setItem("userId", 1);
+            localStorage.setItem("userLoggedIn", "true");
+            localStorage.setItem("userRole", role);
+            userRole = role;
+            log('📴 Offline login fallback enabled.');
+            showApp();
+            initMap();
+            connect();
+        } else {
+            alert("Invalid login");
+        }
+    }); 
+}
+/* ---------- ADD CONTACT (UNCHANGED) ---------- */
+function addContact() { 
+    const userId = localStorage.getItem("userId"); 
+    fetch("/api/contacts/" + userId, { 
+        method: "POST", 
+        headers: {"Content-Type": "application/json"}, 
+        body: JSON.stringify({ 
+            name: document.getElementById("cname").value, 
+            phone: document.getElementById("cphone").value, 
+            email: document.getElementById("cemail").value 
+        }) 
+    }) 
+    .then(res => res.text()) 
+    .then(data => log(data)); 
+}
+
+function loadPanicZones() {
+    fetch('/api/emergency/panics')
+        .then(res => res.json())
+        .then(data => {
+            panicZones = Array.isArray(data) ? data : [];
+            log('📍 Loaded ' + panicZones.length + ' panic zones');
+            drawPanicZones();
+        })
+        .catch(err => {
+            console.log('Unable to load panic zones', err);
+        });
+}
+
+function startProximityWatch() {
+    if (!navigator.geolocation) {
+        log('⚠️ Proximity watch unavailable in this browser.');
+        return;
+    }
+    if (proximityWatchId !== null) return;
+
+    proximityWatchId = navigator.geolocation.watchPosition(pos => {
+        const location = {
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude
+        };
+        checkProximityAlerts(location);
+    }, err => {
+        log('⚠️ Proximity watch failed: ' + err.message);
+    }, {
+        enableHighAccuracy: true,
+        maximumAge: 5000,
+        timeout: 10000
+    });
+}
+
+function checkProximityAlerts(location) {
+    if (!panicZones || panicZones.length === 0) return;
+    const lat = Number(location.latitude);
+    const lng = Number(location.longitude);
+    if (Number.isNaN(lat) || Number.isNaN(lng)) return;
+
+    panicZones.forEach(zone => {
+        const distance = getDistanceFromLatLonInKm(lat, lng, Number(zone.latitude), Number(zone.longitude));
+        const thresholdKm = 0.2;
+        if (distance <= thresholdKm && !proximityAlerted.has(zone.id)) {
+            proximityAlerted.add(zone.id);
+            showProximityAlert(zone, distance);
+            setTimeout(() => proximityAlerted.delete(zone.id), 5 * 60 * 1000);
+        }
+    });
+}
+
+function showProximityAlert(zone, distanceKm) {
+    const distanceText = (distanceKm * 1000).toFixed(0);
+    log('🚨 Near saved panic spot: ' + distanceText + 'm away. Stay alert!');
+    alert('Warning: You are near a previously triggered panic location (' + distanceText + ' meters away).');
+}
+
+function getDistanceFromLatLonInKm(lat1, lon1, lat2, lon2) {
+    const R = 6371;
+    const dLat = deg2rad(lat2 - lat1);
+    const dLon = deg2rad(lon2 - lon1);
+    const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(deg2rad(lat1)) * Math.cos(deg2rad(lat2)) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+}
+
+function deg2rad(deg) {
+    return deg * (Math.PI / 180);
+}
+
+function drawPanicZones() {
+    if (!map || panicZones.length === 0) return;
+    panicZones.forEach(zone => {
+        L.circle([zone.latitude, zone.longitude], {
+            color: 'red',
+            fillColor: '#f87171',
+            fillOpacity: 0.14,
+            radius: 200
+        }).addTo(map);
+    });
+}
+
+let map;
+let marker;
+let trail;
+let trailLatLngs = [];
+
+function initMap() {
+    if (map) return;
+
+    map = L.map('map').setView([20.5937, 78.9629], 5);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    marker = L.marker([20.5937, 78.9629]).addTo(map);
+    trail = L.polyline(trailLatLngs, { color: 'red' }).addTo(map);
+}
+
+function updateMap(location) {
+    if (!map) {
+        initMap();
+    }
+
+    const lat = Number(location.latitude);
+    const lng = Number(location.longitude);
+    if (Number.isNaN(lat) || Number.isNaN(lng)) {
+        return;
+    }
+
+    const latLng = [lat, lng];
+    trailLatLngs.push(latLng);
+    trail.setLatLngs(trailLatLngs);
+    marker.setLatLng(latLng);
+    map.setView(latLng, 15);
+
+    lastLocation = location;
+    document.getElementById('coordLat').innerText = lat.toFixed(5) + '° N';
+    document.getElementById('coordLng').innerText = lng.toFixed(5) + '° E';
+    document.getElementById('lastUpdated').innerText = new Date().toLocaleTimeString();
+    document.getElementById('currentLocation').innerText = lat.toFixed(6) + ', ' + lng.toFixed(6);
+    document.getElementById('trackingStatus').innerText = 'Tracking';
+    document.getElementById('signalStrength').innerText = '98.4%';
+    renderNetworkPage();
+}
+
+// ---------- WEBSOCKET ----------
+function connect() {
+    const socket = new SockJS('/ws');
+    stompClient = Stomp.over(socket);
+
+    stompClient.connect({}, () => {
+        log("Connected");
+
+        stompClient.subscribe('/topic/location', (msg) => {
+            const location = JSON.parse(msg.body);
+            log("Live: " + location.latitude + ", " + location.longitude);
+            updateMap(location);
+        });
+    });
+}
+
+function quickPanic() {
+    if (!localStorage.getItem('userLoggedIn')) {
+        alert('Please login before triggering panic.');
+        return;
+    }
+    startTracking();
+}
+
+function updateOfflineState() {
+    const online = navigator.onLine;
+    const statusBadge = document.getElementById('statusBadge');
+    const countdownInfo = document.getElementById('countdownInfo');
+
+    if (statusBadge) {
+        if (!online) {
+            statusBadge.innerText = 'OFFLINE MODE';
+            statusBadge.style.background = 'rgba(249, 115, 22, 0.12)';
+            statusBadge.style.color = '#fcd34d';
+        } else {
+            statusBadge.innerText = trackingActive ? 'TRACKING ACTIVE - EMERGENCY MODE' : 'TRACKING INACTIVE';
+            statusBadge.style.background = trackingActive ? 'rgba(16, 185, 129, 0.12)' : 'rgba(248, 113, 113, 0.12)';
+            statusBadge.style.color = trackingActive ? '#a7f3d0' : '#fecaca';
+        }
+    }
+
+    if (countdownInfo) {
+        countdownInfo.innerText = online ? countdownInfo.innerText : '📴 Offline: alerts will queue until connection returns.';
+    }
+}
+
+function enqueueOfflineAlert(location) {
+    const userId = localStorage.getItem('userId');
+    const payload = { userId, location, queuedAt: new Date().toISOString() };
+
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage({ type: 'queue-alert', payload });
+        navigator.serviceWorker.ready.then(reg => {
+            if (reg.sync) {
+                reg.sync.register('queue-alert').catch(() => {});
+            }
+        });
+        log('📴 Alert queued in background sync.');
+        return;
+    }
+
+    offlineQueue.push(payload);
+    localStorage.setItem('offlineQueue', JSON.stringify(offlineQueue));
+    log('📴 Device offline — alert queued locally and will send when online.');
+}
+
+function processOfflineQueue() {
+    if (!navigator.onLine) {
+        return;
+    }
+
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+        offlineQueue.forEach(payload => {
+            navigator.serviceWorker.controller.postMessage({ type: 'queue-alert', payload });
+        });
+        offlineQueue = [];
+        localStorage.removeItem('offlineQueue');
+    }
+
+    const userId = localStorage.getItem('userId');
+    const queue = JSON.parse(localStorage.getItem('offlineQueue') || '[]');
+    if (queue.length === 0) return;
+
+    queue.forEach(entry => triggerEmergencyAlert(entry.location));
+    localStorage.removeItem('offlineQueue');
+}
+
+function triggerEmergencyAlert(location) {
+    const userId = localStorage.getItem("userId");
+    if (!userId) {
+        log("⚠️ No user logged in. Please login to send alerts.");
+        return;
+    }
+
+    if (!navigator.onLine) {
+        enqueueOfflineAlert(location);
+        return;
+    }
+
+    fetch("/api/emergency/trigger/" + userId, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(location)
+    })
+    .then(res => res.text())
+    .then(data => {
+        log("🚨 " + data);
+    })
+    .catch(err => {
+        log("❌ Emergency alert failed: " + err.message);
+        enqueueOfflineAlert(location);
+    });
+}
+
+function setTrackingState(isTracking) {
+    updateControlButtons(isTracking);
+
+    const badge = document.getElementById('statusBadge');
+    const statusLabel = document.getElementById('trackingStatus');
+    if (!badge || !statusLabel) return;
+
+    badge.innerText = isTracking ? 'TRACKING ACTIVE - EMERGENCY MODE' : 'TRACKING INACTIVE';
+    badge.style.background = isTracking ? 'rgba(16, 185, 129, 0.12)' : 'rgba(248, 113, 113, 0.12)';
+    badge.style.color = isTracking ? '#a7f3d0' : '#fecaca';
+    statusLabel.innerText = isTracking ? 'Active' : 'Idle';
+}
+
+function toggleTracking() {
+    if (trackingActive) {
+        stopTracking();
+    } else {
+        startTracking();
+    }
+}
+
+function updateControlButtons(isTracking) {
+    const start = document.getElementById('panicButton');
+    const stop = document.getElementById('stopButton');
+    if (!start || !stop) return;
+
+    start.style.display = isTracking ? 'none' : 'inline-flex';
+    stop.style.display = isTracking ? 'inline-flex' : 'none';
+}
+
+function renderNetworkPage() {
+    const locationEl = document.getElementById('networkLiveLocation');
+    const statusText = document.getElementById('networkStatusText');
+    const statusBadge = document.getElementById('networkStatusBadge');
+
+    if (locationEl) {
+        if (lastLocation) {
+            locationEl.innerText = `${lastLocation.latitude.toFixed(6)}, ${lastLocation.longitude.toFixed(6)}`;
+        } else {
+            locationEl.innerText = 'Waiting for your device to report location';
+        }
+    }
+
+    if (statusText && statusBadge) {
+        if (isEmergencyActive) {
+            statusText.innerText = 'Emergency alert is active. Help is being notified.';
+            statusBadge.innerText = 'Alerting';
+            statusBadge.className = 'badge online';
+        } else if (countdownTimer) {
+            statusText.innerText = `Countdown active — cancel within ${cancelCountdown}s`;
+            statusBadge.innerText = 'Pending';
+            statusBadge.className = 'badge offline';
+        } else {
+            statusText.innerText = 'No active alert. Ready for any situation.';
+            statusBadge.innerText = 'Idle';
+            statusBadge.className = 'badge offline';
+        }
+    }
+}
+
+function loadAlertHistory() {
+    const userId = localStorage.getItem('userId');
+    const container = document.getElementById('alertHistoryList');
+    if (!container) return;
+    container.innerHTML = '<div class="contacts-placeholder">Loading alert history...</div>';
+
+    fetch('/api/emergency/history/' + userId)
+        .then(res => res.json())
+        .then(history => {
+            if (!history || history.length === 0) {
+                container.innerHTML = '<div class="contacts-placeholder">No alerts have been triggered yet.</div>';
+                return;
+            }
+
+            container.innerHTML = history.map(item => `
+                <div class="telemetry-item">
+                    <div>
+                        <div class="contact-name">${formatTimestamp(item.triggeredAt)}</div>
+                        <div style="font-size:0.85rem; color:#94a3b8; margin-top:6px;">${item.latitude.toFixed(5)}, ${item.longitude.toFixed(5)}</div>
+                    </div>
+                    <span class="badge online">Sent</span>
+                </div>
+            `).join('');
+        })
+        .catch(() => {
+            container.innerHTML = '<div class="contacts-placeholder">Unable to load alert history.</div>';
+        });
+}
+
+function formatTimestamp(timestamp) {
+    const date = new Date(timestamp);
+    return date.toLocaleString();
+}
+
+function startTracking() {
+    const cancelButton = document.getElementById('panicButton');
+    const info = document.getElementById('countdownInfo');
+
+    if (countdownTimer) {
+        cancelEmergencyCountdown();
+        return;
+    }
+
+    // Enable shake detection during countdown
+    shakeDetectionActive = true;
+    
+    // Play urgent beep
+    playUrgentBeep();
+    
+    // Vibrate on activation
+    if (navigator.vibrate) {
+        navigator.vibrate(100);
+    }
+
+    cancelCountdown = 5;
+    countdownTimer = setInterval(() => {
+        cancelCountdown -= 1;
+        
+        // Make countdown more urgent
+        if (info) {
+            if (cancelCountdown <= 2) {
+                info.classList.add('urgent-countdown');
+                info.innerHTML = `<div style="font-size: 2.5rem; font-weight: 900; color: #ef4444;">🚨 ${cancelCountdown}</div><div style="font-size: 0.9rem; margin-top: 8px;">TAP TO CANCEL!</div>`;
+            } else {
+                info.innerHTML = `<div style="font-size: 1.8rem;">⚠️ ${cancelCountdown}s</div><div style="font-size: 0.9rem; margin-top: 8px;">Tap again to cancel</div>`;
+            }
+        }
+        
+        if (cancelButton) {
+            cancelButton.innerText = `CANCEL ${cancelCountdown}s`;
+            cancelButton.style.fontSize = '1.5rem';
+        }
+        
+        // Play beep and vibrate on each second
+        if (cancelCountdown <= 3) {
+            playUrgentBeep();
+            if (navigator.vibrate) {
+                navigator.vibrate([50, 50, 50]);
+            }
+        }
+        
+        renderNetworkPage();
+
+        if (cancelCountdown <= 0) {
+            clearInterval(countdownTimer);
+            countdownTimer = null;
+            if (cancelButton) {
+                cancelButton.innerText = '🚨 ACTIVE';
+                cancelButton.style.fontSize = '1.2rem';
+            }
+            if (info) {
+                info.classList.remove('urgent-countdown');
+            }
+            activateEmergency();
+        }
+    }, 1000);
+
+    if (info) {
+        info.innerHTML = `<div style="font-size: 1.8rem;">⚠️ ${cancelCountdown}s</div><div style="font-size: 0.9rem; margin-top: 8px;">Tap again to cancel</div>`;
+    }
+    if (cancelButton) {
+        cancelButton.innerText = `CANCEL ${cancelCountdown}s`;
+    }
+    log('⏳🚨 EMERGENCY COUNTDOWN STARTED! Tap again to cancel!');
+    renderNetworkPage();
+}
+
+function cancelEmergencyCountdown() {
+    if (countdownTimer) {
+        clearInterval(countdownTimer);
+        countdownTimer = null;
+    }
+
+    shakeDetectionActive = false;
+    
+    const info = document.getElementById('countdownInfo');
+    const cancelButton = document.getElementById('panicButton');
+    if (info) {
+        info.classList.remove('urgent-countdown');
+        info.innerText = '✅ Panic cancelled. You are still safe.';
+    }
+    if (cancelButton) {
+        cancelButton.innerText = 'PANIC';
+        cancelButton.style.fontSize = '1.5rem';
+    }
+    
+    // Positive vibration
+    if (navigator.vibrate) {
+        navigator.vibrate([100, 50, 100]);
+    }
+    
+    log('✅🟢 Panic countdown cancelled. No alert was sent. Stay safe!');
+    renderNetworkPage();
+}
+
+function activateEmergency() {
+    isEmergencyActive = true;
+    setTrackingState(true);
+    trackingActive = true;
+    startAudioRecording();
+    
+    // Activate full emergency mode
+    activateEmergencyMode();
+    
+    log('🚨🚨🚨 EMERGENCY ALERT ACTIVATED! Sending alert now! 🚨🚨🚨');
+
+    if (!navigator.geolocation) {
+        log('⚠️ Geolocation not supported. Sending alert with fallback location.');
+        triggerEmergencyAlert({latitude: 0, longitude: 0});
+        startEmergencyLoop();
+        return;
+    }
+
+    navigator.geolocation.getCurrentPosition(pos => {
+        const location = {
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude
+        };
+
+        checkProximityAlerts(location);
+        triggerEmergencyAlert(location);
+        log('📍🚨 ALERT SENT: ' + location.latitude.toFixed(5) + ', ' + location.longitude.toFixed(5));
+        if (stompClient) {
+            stompClient.send('/app/location', {}, JSON.stringify(location));
+        }
+        updateMap(location);
+    }, err => {
+        log('⚠️ Geolocation denied. Alert sent without location.');
+        triggerEmergencyAlert({latitude: 0, longitude: 0});
+        log('🟡 Emergency active. Click STOP to end.');
+    });
+
+    startEmergencyLoop();
+}
+
+function playUrgentBeep() {
+    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    const oscillator = audioContext.createOscillator();
+    const gainNode = audioContext.createGain();
+    
+    oscillator.connect(gainNode);
+    gainNode.connect(audioContext.destination);
+    
+    oscillator.frequency.value = 880;
+    oscillator.type = 'sine';
+    gainNode.gain.value = 0.3;
+    
+    oscillator.start();
+    oscillator.stop(audioContext.currentTime + 0.1);
+}
+
+function startEmergencyLoop() {
+    if (interval) {
+        clearInterval(interval);
+    }
+    interval = setInterval(() => {
+        if (!navigator.geolocation) {
+            log('⚠️ Geolocation is unavailable. Unable to update live location.');
+            return;
+        }
+        navigator.geolocation.getCurrentPosition(pos => {
+            const location = {
+                latitude: pos.coords.latitude,
+                longitude: pos.coords.longitude
+            };
+            checkProximityAlerts(location);
+            if (stompClient) {
+                stompClient.send('/app/location', {}, JSON.stringify(location));
+            }
+            updateMap(location);
+            log('📍 Live location updated');
+        }, err => {
+            log('⚠️ Unable to update live location: ' + err.message);
+        });
+    }, 5000);
+}
+
+// ---------- STOP ----------
+function stopTracking() {
+    if (interval) {
+        clearInterval(interval);
+        interval = null;
+    }
+
+    if (countdownTimer) {
+        cancelEmergencyCountdown();
+    }
+
+    trackingActive = false;
+    isEmergencyActive = false;
+    stopAudioRecording();
+    
+    // Deactivate emergency mode
+    deactivateEmergencyMode();
+    
+    // Positive vibration to confirm stop
+    if (navigator.vibrate) {
+        navigator.vibrate([200, 100, 200]);
+    }
+
+    setTrackingState(false);
+    const info = document.getElementById('countdownInfo');
+    const cancelButton = document.getElementById('panicButton');
+    if (info) {
+        info.innerText = '✅ Emergency stopped. System ready.';
+        info.classList.remove('urgent-countdown');
+    }
+    if (cancelButton) {
+        cancelButton.innerText = 'PANIC';
+        cancelButton.style.fontSize = '1.5rem';
+    }
+    log('✅🛑 Tracking stopped. Emergency mode ended. You are safe.');
+    renderNetworkPage();
+    updateOfflineState();
+}
+
+window.addEventListener('online', () => {
+    log('🔌 Back online. Processing queued alerts.');
+    updateOfflineState();
+    processOfflineQueue();
+});
+
+window.addEventListener('offline', () => {
+    log('📴 Offline mode enabled.');
+    updateOfflineState();
+});
+
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/service-worker.js')
+            .then(() => log('✅ Service worker registered. Offline mode ready.'))
+            .catch(err => log('⚠️ Service worker registration failed: ' + err.message));
+    });
+}
+
+window.addEventListener('appinstalled', () => {
+    log('✅ App installed. You can now open SafeAlert from your device launcher.');
+});
+
+</script>
+
+</body>
+</html>
